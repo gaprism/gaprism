@@ -30,7 +30,7 @@ for example).
 
 ## Supported versions
 
-There are no releases yet. Only the default branch (`mvp`) is maintained.
+There are no releases yet. Only the default branch (`main`) is maintained.
 
 ## For operators
 
