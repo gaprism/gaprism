@@ -1,0 +1,59 @@
+# Configuration for Bandit (https://bandit.readthedocs.io), the Python security linter.
+#
+# Bandit is not a dependency of this project; `uv run ruff check .` already applies most of the same
+# checks (the "S" rules of ruff, see pyproject.toml). This file is for running Bandit by hand or from
+# another tool, from the project folder:
+#
+#     bandit -c .bandit -r app runner scripts migrations
+#
+# The format is YAML: `-c` reads YAML from every file that does not end in `.toml`, whatever its name.
+# YAML cannot name the targets (only a `.bandit` in INI format can), so they stay on the command line.
+# tests/ is left out of them on purpose, as in [tool.ruff.lint.per-file-ignores]: the tests use asserts
+# (B101), fixture secrets (B105, B106), "0.0.0.0" literals (B104), try/except/pass (B110) and
+# subprocess probes (B603) by design.
+#
+# Why these four folders and not ".": Bandit also looks for a file called `.bandit` below every folder
+# it scans and reads that one as INI (a [bandit] section). Below these four folders there is none.
+# Below "." there is this file, which gives one warning ("Unable to parse config file ... or missing
+# [bandit] section") that does no harm; a second `.bandit` there (a checkout under `.claude` has its
+# own copy) stops the run with "Multiple .bandit files found".
+#
+# No test of Bandit is skipped (`skips` and `tests` are left out) and no severity or confidence
+# limit is set.
+#
+# Paths to leave out. Bandit tests each one against the whole path of every file in two ways: as a
+# glob, and as plain text anywhere in the path. On Windows the glob test turns "/" into "\" and the
+# text test does not, so:
+#   - a name without a slash is plain text and works on every system: it leaves out every path that
+#     contains it;
+#   - a folder of the project is a glob, written twice: from the start of the path, when the folder
+#     is a target (migrations\versions\x.py), and after another folder, when the target is "." or
+#     "./migrations" (.\migrations\versions\x.py). "docs/*" does not touch app/rules/docs.py.
+# Bandit adds its own list (.git, __pycache__, .tox, .eggs, *.egg and a few more) to this one.
+exclude_dirs:
+  # Not our code: the virtual environment, node_modules, and the workspaces of the agents (.claude
+  # holds whole checkouts with their own .venv).
+  - .venv
+  - node_modules
+  - .claude
+  - .superpowers
+  # The tests (see above), the archived code in docs, and the frozen Alembic scripts (ruff leaves
+  # them out too).
+  - "tests/*"
+  - "*/tests/*"
+  - "docs/*"
+  - "*/docs/*"
+  - "migrations/versions/*"
+  - "*/migrations/versions/*"
+
+# Five places in the code were reviewed and carry `# noqa: S...` for ruff. Bandit reads `# nosec`,
+# not `# noqa`, and this format has no per-file ignore, so it will report them until they also carry
+# `# nosec <id>` (or the test is added to a `skips` list here):
+#   B608 app/service/blocklists.py, app/service/exploits.py: SQL text with only "?" placeholders
+#        and identifiers from the code, the values are bound parameters
+#   B311 app/service/discovery/sources/base.py: random jitter for a retry delay, not a secret
+#   B323 runner/tls.py: an unverified context only to read the facts of a certificate whose
+#        verification failed; nothing is sent and the result is not trusted
+#   B603 and B404 scripts/check-dco.py: git with a fixed list of arguments and validated revisions
+# app/config.py holds placeholder secrets for development (ruff ignores S105 there; validate_config()
+# refuses them in production): if Bandit reports B105 for them, mark those lines `# nosec B105`.
