@@ -238,7 +238,7 @@ def test_the_hosts_csv_has_one_row_per_host_with_where_and_who(db_session: Sessi
     shown = (bad["addresses"], bad["tls"], bad["tls_days_left"])
     assert shown == ("93.184.216.34", "expired", "-12")
     assert (bad["http_status"], bad["http_scheme"]) == ("200", "https")
-    assert bad["ports"] == "22; 443; 3306" and bad["cves"] == "CVE-2020-0002; CVE-2021-0001"
+    assert bad["ports"] == "22 | 443 | 3306" and bad["cves"] == "CVE-2020-0002 | CVE-2021-0001"
     assert (
         bad["top_severity"] == "high" and int(bad["open_findings"]) > 0 and bad["gaps"] == "false"
     )
@@ -246,7 +246,7 @@ def test_the_hosts_csv_has_one_row_per_host_with_where_and_who(db_session: Sessi
     assert (soon["tls"], soon["tls_days_left"]) == ("valid", "5") and soon["tls_valid_until"]
 
     plain = rows["plain.example.com"]
-    assert plain["countries"] == "CH; US" and plain["cities"] == "Ashburn, US; Bern, CH"
+    assert plain["countries"] == "CH | US" and plain["cities"] == "Ashburn, US | Bern, CH"
     assert (
         plain["networks"] == "Swisscom"
         and plain["http_scheme"] == "http"
@@ -277,7 +277,7 @@ def test_the_hosts_csv_names_the_cdn_or_waf_and_the_technologies(db_session: Ses
 
     shop = rows["shop.example.com"]
     assert shop["cdn_waf"] == "Cloudflare"
-    listed = shop["technologies"].split("; ")
+    listed = shop["technologies"].split(" | ")
     assert {"WordPress 6.4.2", "PHP 8.3.1", "Google Tag Manager"} <= set(listed)
     assert "Cloudflare" not in listed  # the CDN has its own column
     for name in ("bad-tls.example.com", "silent.example.com"):  # not looked at, not "none"
@@ -327,7 +327,7 @@ def test_the_hosts_csv_names_what_the_blocklists_list(db_session: Session) -> No
     rows = {r["hostname"]: r for r in parse_csv(export_service.hosts_csv(build(db_session, scan)))}
     # the address of a CDN edge is left out: the listing can come from any site behind it
     assert rows["bad.example.com"]["listed_on"] == (
-        "host: abuse.ch URLhaus; alias login.evil-example.net: Phishing.Database; "
+        "host: abuse.ch URLhaus | alias login.evil-example.net: Phishing.Database | "
         "address 203.0.113.9: abuse.ch Feodo Tracker"
     )
     for name in ("silent.example.com", "clear.example.com", "bad-tls.example.com"):
@@ -415,13 +415,22 @@ def test_cells_that_cannot_be_formulas_are_left_alone() -> None:
     cell = export_service.csv_cell
     assert cell(-4194) == "-4194" and cell(3.5) == "3.5" and cell(0) == "0"  # numbers stay numbers
     assert cell(None) == "" and cell(True) == "true" and cell(False) == "false"
-    assert cell(["a", "b"]) == "a; b" and cell(()) == "" and cell(["=x", "y"]) == "'=x; y"
+    assert cell(["a", "b"]) == "a | b" and cell(()) == "" and cell(["=x", "y"]) == "'=x | y"
     assert cell(datetime(2026, 10, 5, tzinfo=UTC)) == "2026-10-05T00:00:00+00:00"
     assert (
         cell("2026-10-05") == "2026-10-05"
         and cell("a=b") == "a=b"
         and cell("CVE-2021-0001") == "CVE-2021-0001"
     )
+
+
+def test_a_list_cell_holds_no_semicolon_so_excel_keeps_the_row_whole() -> None:
+    # Excel with Swiss or German settings splits an opened CSV file at ";": a list joined with "; "
+    # spilled part of the row into the next columns, and Text to Columns then overwrote it.
+    row = ["a.example.com", ["192.0.2.1", "192.0.2.2"]]
+    body = export_service._write_csv(["host", "ips"], [row])
+    assert ";" not in body
+    assert body.splitlines()[1] == "a.example.com,192.0.2.1 | 192.0.2.2"
 
 
 def test_hostile_text_in_a_decision_cannot_become_a_formula_in_the_findings_csv(

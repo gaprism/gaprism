@@ -48,7 +48,7 @@ Codes (`rule_id`, `severity`, `status`, `check`, `reason_code`, …), numbers an
 
 ## CSV
 
-All CSV files are UTF-8 with a byte order mark (so that Excel reads umlauts correctly), comma-separated, CRLF line ends, quoted as RFC 4180 says. A cell with several values separates them with `; `. Booleans are `true` or `false`; dates are ISO 8601; an empty cell means *no value* (not applicable, or not determined: look at `tls`, `gaps` or the JSON for why).
+All CSV files are UTF-8 with a byte order mark (so that Excel reads umlauts correctly), comma-separated, CRLF line ends, quoted as RFC 4180 says. A cell with several values separates them with ` | ` (not `;`: Excel with Swiss or German settings splits a CSV file at semicolons when it opens it). Booleans are `true` or `false`; dates are ISO 8601; an empty cell means *no value* (not applicable, or not determined: look at `tls`, `gaps` or the JSON for why).
 
 **Formulas.** A text that starts with `=`, `+`, `-` or `@` (or a tab or line break) gets a leading apostrophe, so that a spreadsheet shows it instead of calculating it. Numbers are written as numbers and are not touched.
 

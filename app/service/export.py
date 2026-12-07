@@ -44,6 +44,9 @@ from app.service.host_view import CHECK_ORDER, DOMAIN_CHECK_ORDER, blocklist_abo
 FORMAT_NAME = "gaprism-export"
 FORMAT_VERSION = 1
 CSV_BOM = "\N{ZERO WIDTH NO-BREAK SPACE}"
+# Several values in one cell. Not "; ": Excel with Swiss or German settings splits an opened CSV
+# file at ";", which spilled such cells into the next columns.
+CSV_LIST_SEPARATOR = " | "
 MAX_EVIDENCE_SHOWN = 3  # evidence references named in a CSV cell
 MAX_TECHNOLOGIES_SHOWN = 40  # technologies named in a CSV cell
 CT_SOURCE_NAMES = {"ctlogs": "ctlogs.dev", "certspotter": "CertSpotter", "crtsh": "crt.sh"}
@@ -715,7 +718,8 @@ _FORMULA_START = ("=", "+", "-", "@")
 
 def csv_cell(value: Any) -> str:
     """One CSV cell. Text that a spreadsheet could take for a formula gets a leading apostrophe;
-    numbers are written as numbers (they cannot be formulas), lists are joined with ``; ``."""
+    numbers are written as numbers (they cannot be formulas), lists are joined
+    with ``CSV_LIST_SEPARATOR``."""
     if value is None:
         return ""
     if isinstance(value, bool):
@@ -725,7 +729,7 @@ def csv_cell(value: Any) -> str:
     if isinstance(value, datetime | date):
         return value.isoformat()
     if isinstance(value, list | tuple | set | frozenset):
-        text = "; ".join(csv_cell(item) for item in value)
+        text = CSV_LIST_SEPARATOR.join(csv_cell(item) for item in value)
     else:
         text = str(value)
     if text.lstrip().startswith(_FORMULA_START) or text[:1] in ("\t", "\r", "\n"):
@@ -908,7 +912,9 @@ def _evidence_text(finding: FindingExport) -> str:
         for ref in finding.evidence[:MAX_EVIDENCE_SHOWN]
     ]
     more = len(finding.evidence) - MAX_EVIDENCE_SHOWN
-    return "; ".join(shown) + (f"; +{more}" if more > 0 else "")
+    if more > 0:
+        shown.append(f"+{more}")
+    return CSV_LIST_SEPARATOR.join(shown)
 
 
 def _finding_row(finding: FindingExport) -> list[Any]:
